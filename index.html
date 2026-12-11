@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>لعبة الكورة</title>
+<style>
+html,body{margin:0;height:100%;background:#0e1726;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden;touch-action:manipulation}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#hud{position:absolute;top:14px;left:0;right:0;text-align:center;font-size:20px;font-weight:bold;letter-spacing:1px}
+#best{font-size:14px;opacity:.7;font-weight:normal}
+canvas{display:block;background:linear-gradient(#10203a,#071120);border-radius:14px;box-shadow:0 0 24px rgba(0,0,0,.6);max-width:94vw;max-height:78vh;touch-action:none}
+#hint{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:14px;opacity:.75}
+#over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,22,.82);text-align:center;padding:20px}
+#over h2{margin:0 0 8px;font-size:26px}
+#over p{margin:0 0 16px;font-size:17px;opacity:.9}
+#again{background:#1f9d55;color:#fff;border:0;border-radius:12px;padding:14px 28px;font:inherit;font-size:17px;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">النقاط: <span id="score">0</span><div id="best">أعلى نتيجة: <span id="hi">0</span></div></div>
+  <canvas id="c" width="360" height="560"></canvas>
+  <div id="hint">اضغط على الشاشة عشان الكورة تنط</div>
+  <div id="over">
+    <h2>خلاص، الكورة وقعت</h2>
+    <p>نقاطك: <span id="final">0</span></p>
+    <button id="again">العب تاني</button>
+  </div>
+</div>
+<script>
+var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var scoreEl=document.getElementById('score'),hiEl=document.getElementById('hi'),overEl=document.getElementById('over'),finalEl=document.getElementById('final');
+var W=cv.width,H=cv.height;
+var G=0.55,JUMP=-8.2,RAD=18,FLOOR=H-6;
+var ball={x:W/2,y:H*0.35,vy:0};
+var score=0,best=0,alive=false,started=false,lastT=0,acc=0,actx=null;
+try{best=parseInt(localStorage.getItem('sanad_game_best')||'0',10)||0;}catch(e){}
+hiEl.textContent=best;
+function beep(f,d){
+  try{
+    if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+    var o=actx.createOscillator(),g=actx.createGain();
+    o.type='triangle';o.frequency.value=f;
+    g.gain.setValueAtTime(0.08,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+(d||0.08));
+    o.connect(g);g.connect(actx.destination);
+    o.start();o.stop(actx.currentTime+(d||0.08));
+  }catch(e){}
+}
+function reset(){
+  ball.x=W/2;ball.y=H*0.35;ball.vy=0;
+  score=0;acc=0;scoreEl.textContent='0';
+  alive=true;started=true;overEl.style.display='none';lastT=0;
+}
+function jump(){
+  if(!alive){reset();beep(520);return;}
+  ball.vy=JUMP;beep(660,0.06);
+}
+function gameOver(){
+  alive=false;finalEl.textContent=score;
+  if(score>best){best=score;hiEl.textContent=best;try{localStorage.setItem('sanad_game_best',String(best));}catch(e){}}
+  overEl.style.display='flex';beep(180,0.25);
+}
+function step(dt){
+  if(!alive)return;
+  ball.vy+=G;ball.y+=ball.vy;
+  if(ball.y-RAD<0){ball.y=RAD;if(ball.vy<0)ball.vy=0.6;}
+  if(ball.y+RAD>=FLOOR){ball.y=FLOOR-RAD;gameOver();return;}
+  acc+=dt;
+  if(acc>=100){acc-=100;score+=1;scoreEl.textContent=score;}
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(0,FLOOR,W,H-FLOOR);
+  var g=ctx.createRadialGradient(ball.x-RAD/3,ball.y-RAD/3,2,ball.x,ball.y,RAD);
+  g.addColorStop(0,'#fff59a');g.addColorStop(1,'#f5b301');
+  ctx.beginPath();ctx.arc(ball.x,ball.y,RAD,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+  if(!started){ctx.fillStyle='#fff';ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.fillText('اضغط للبداية',W/2,H/2);}
+}
+function loop(t){
+  if(!lastT)lastT=t;
+  var dt=Math.min(50,t-lastT);lastT=t;
+  step(dt);draw();requestAnimationFrame(loop);
+}
+cv.addEventListener('click',jump);
+cv.addEventListener('touchstart',function(e){e.preventDefault();jump();},{passive:false});
+document.getElementById('again').addEventListener('click',function(){reset();});
+document.addEventListener('touchstart',function(){if(!alive&&!started)reset();},{passive:true});
+reset();alive=false;started=false;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
